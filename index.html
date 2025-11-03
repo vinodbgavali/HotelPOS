@@ -132,7 +132,7 @@
         // 🧾 Load menu from Google Sheets
         async function loadMenuFromGoogleSheet(showAlert = false) {
             try {
-                const url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR-hL6ksQGu4E8-0bu3GX_DfI_zfvFYv4ofmM-pyfwVsozn4hOTeH_qNWgVjqRH3UNDkQ3MGuv7xm4k/pub?output=csv"; // 👈 your link
+                const url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTI--NP1vO3V12_rYPGSnuxn2loEWUniiKWG0f0ON2ZcckrhNZp6r-kfRdF4ZJKnFGCKF_gwa6fOdDt/pub?output=csv";
 
                 const response = await fetch(url);
                 if (!response.ok) throw new Error("Failed to fetch Google Sheet");
