@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hotel Management UI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background-color: #c0c0c0;
+            border-radius: 8px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: #60a5fa;
+        }
+
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #c0c0c0 transparent;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen flex flex-col">
+
+    <!-- ✅ Header -->
+    <header class="w-full text-black flex items-center justify-between mb-3">
+        <div
+            class="w-full max-w-[1440px] mx-auto flex items-center justify-between px-4 py-3 bg-white shadow rounded-lg">
+
+            <!-- Logo -->
+            <div class="flex-1 flex items-center justify-start">
+                <span class="font-bold text-lg md:text-xl">LOGO</span>
+            </div>
+
+            <!-- Date -->
+            <div class="flex-1 flex items-center justify-center text-sm md:text-base text-gray-700 opacity-90">
+                <span id="dateDisplay"></span>
+            </div>
+
+            <!-- Update Menu -->
+            <div class="flex-1 flex items-center justify-end">
+                <button id="updateMenuBtn"
+                    class="p-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-md transition-all duration-200 text-sm md:text-base">
+                    🔄 Update Menu
+                </button>
+            </div>
+
+        </div>
+    </header>
+
+    <div class="flex-1 w-full flex justify-center">
+        <div
+            class="w-full max-w-[1440px] bg-white rounded-lg shadow-lg flex flex-col md:flex-row min-h-[90vh] md:h-[90vh] overflow-auto">
+
+            <!-- TABLES -->
+            <div
+                class="order-1 md:order-1 md:w-[25%] lg:w-1/6 w-full bg-gray-50 border-b md:border-b-0 md:border-r p-3 flex flex-col">
+
+                <h2 class="text-lg font-semibold mb-2 text-gray-700 text-center md:text-left">🪑 Tables</h2>
+
+                <div id="tableList"
+                    class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-1 gap-x-2 gap-y-2 md:gap-y-1 overflow-y-auto auto-rows-min flex-1">
+                </div>
+            </div>
+
+            <!-- ORDERS -->
+            <div
+                class="order-2 md:order-3 md:w-2/6 lg:w-1/4 w-full bg-gray-50 border-b md:border-b-0 md:border-l p-3 flex flex-col">
+                <h2 id="orderHeader" class="text-xl font-semibold mb-2 text-center">🧾 Orders</h2>
+
+                <div class="flex-1 overflow-y-auto">
+                    <table class="w-full text-xs border-collapse border border-gray-300 table-fixed">
+                        <thead class="sticky top-0 bg-gray-200 z-10">
+                            <tr>
+                                <th class="text-left px-2 py-1 w-full">Item</th>
+                                <th class="text-center px-2 py-1 sm:w-12 w-16">Qty</th>
+                                <th class="text-right px-2 py-1 sm:w-16 w-16">Amt</th>
+                                <th class="w-6"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderList"></tbody>
+                    </table>
+                </div>
+
+                <div class="mt-2 border-t pt-2">
+                    <div class="text-right font-semibold text-lg mb-2">
+                        Total: ₹<span id="orderTotal">0</span>
+                    </div>
+                    <button onclick="clearOrder()"
+                        class="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-semibold px-3 py-2 rounded transition">
+                        🧹 Clear Table
+                    </button>
+                </div>
+            </div>
+
+            <!-- MENU -->
+            <div
+                class="order-3 md:order-2 md:w-3/6 lg:w-3/5 w-full p-3 flex flex-col overflow-y-auto border-t md:border-t-0 min-h-[500px] md:min-h-0">
+
+                <div class="flex flex-col md:flex-row justify-between items-center mb-3 gap-2">
+                    <h2 class="text-xl font-semibold text-gray-700">🍴 Menu</h2>
+                    <div class="relative w-full md:w-3/4 lg:w-1/2">
+                        <input id="menuFilter" type="text" placeholder="Search menu..."
+                            class="border px-3 py-1.5 rounded w-full focus:ring focus:ring-blue-200 focus:outline-none text-sm pr-8" />
+                        <button id="clearSearch" onclick="clearSearch()"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-sm hidden">
+                            ✖
+                        </button>
+                    </div>
+                </div>
+
+                <div id="menuGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let menuItems = [];
+        let tables = {};
+        let currentTable = 1;
+
+        // 🧾 Load menu from Google Sheets
+        async function loadMenuFromGoogleSheet(showAlert = false) {
+            try {
+                const url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR-hL6ksQGu4E8-0bu3GX_DfI_zfvFYv4ofmM-pyfwVsozn4hOTeH_qNWgVjqRH3UNDkQ3MGuv7xm4k/pub?output=csv"; // 👈 your link
+
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Failed to fetch Google Sheet");
+                const csvText = await response.text();
+
+                // Parse CSV
+                const rows = csvText.trim().split("\n").map(r => r.split(","));
+
+                const headers = rows[0].map(h => h.trim().toLowerCase());
+
+                const idIdx = headers.indexOf("id");
+                const nameIdx = headers.indexOf("name");
+                const priceIdx = headers.indexOf("price");
+
+                const menuItemsParsed = rows.slice(1).map((r, i) => ({
+                    id: r[idIdx] || i + 1,
+                    name: r[nameIdx],
+                    price: parseFloat(r[priceIdx])
+                })).filter(item => item.name && !isNaN(item.price));
+
+                menuItems = menuItemsParsed;
+                localStorage.setItem("hotelMenu", JSON.stringify(menuItemsParsed));
+                renderMenu();
+
+                if (showAlert) {
+                    Swal.fire({
+                        icon: "success",
+                        title: "✅ Menu Updated",
+                        text: "Latest menu fetched from Google Sheets!",
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                }
+
+                // console.log("✅ Menu loaded from Google Sheet:", menuItemsParsed);
+            } catch (err) {
+                console.error("⚠️ Error loading menu from Google Sheets:", err);
+                const saved = localStorage.getItem("hotelMenu");
+                if (saved) {
+                    menuItems = JSON.parse(saved);
+                    renderMenu();
+                } else {
+                    Swal.fire({
+                        icon: "warning",
+                        title: "⚠️ No menu found",
+                        text: "Please check your Google Sheet link or network."
+                    });
+                }
+            }
+        }
+
+        // 🪑 Tables
+        function loadTables() {
+            const saved = localStorage.getItem("hotelTables");
+            if (saved) {
+                try { tables = JSON.parse(saved); } catch { tables = {}; }
+            }
+            if (!saved || Object.keys(tables).length === 0) {
+                tables = {};
+                for (let i = 1; i <= 8; i++) tables[i] = { items: [], enabled: true };
+            }
+        }
+
+        function saveTables() {
+            localStorage.setItem("hotelTables", JSON.stringify(tables));
+        }
+
+        function getTableTotal(id) {
+            return tables[id].items.reduce((s, it) => s + it.price * it.quantity, 0);
+        }
+
+        function renderTables() {
+            const list = document.getElementById("tableList");
+            list.innerHTML = "";
+            Object.keys(tables).forEach(id => {
+                const t = tables[id];
+                const total = getTableTotal(id);
+
+                const wrap = document.createElement("div");
+                wrap.className = "flex items-center justify-between gap-2";
+
+                const btn = document.createElement("button");
+                const hasOrders = t.items.length > 0;
+
+                btn.className = `
+          flex-1 text-left px-2 py-1.5 rounded font-medium transition flex justify-between items-center
+          ${parseInt(id) === currentTable ? "bg-blue-600 text-white"
+                        : hasOrders ? "bg-yellow-200 border border-yellow-400 hover:bg-yellow-300"
+                            : "bg-white border hover:bg-blue-100"}
+          ${!t.enabled ? "opacity-50 cursor-not-allowed" : ""}
+        `;
+                btn.innerHTML = `
+          <span>Table ${id}</span>
+          <span class="text-sm ${parseInt(id) === currentTable ? "text-white" : "text-gray-600"}">₹${total}</span>
+        `;
+                btn.onclick = () => {
+                    if (!t.enabled) return;
+                    currentTable = parseInt(id);
+                    renderTables();
+                    renderOrder();
+                };
+
+                const toggle = document.createElement("button");
+                toggle.className = `
+          w-6 h-6 flex items-center justify-center rounded-full border text-xs
+          ${t.enabled ? "bg-green-500 hover:bg-green-600 text-white" : "bg-gray-300 hover:bg-gray-400 text-gray-700"}
+        `;
+                toggle.innerHTML = t.enabled ? "✔" : "✖";
+                toggle.onclick = e => {
+                    e.stopPropagation();
+                    if (t.enabled && t.items.length > 0) {
+                        Swal.fire("⚠️ Cannot disable a table with active orders!");
+                        return;
+                    }
+                    t.enabled = !t.enabled;
+                    saveTables();
+                    renderTables();
+                };
+
+                wrap.appendChild(btn);
+                wrap.appendChild(toggle);
+                list.appendChild(wrap);
+            });
+        }
+
+        // 🍴 Menu
+        function renderMenu(filter = "") {
+            const grid = document.getElementById("menuGrid");
+            grid.innerHTML = "";
+            const filtered = menuItems.filter(i =>
+                i.name.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<p class="col-span-4 text-center text-gray-500">No menu found.</p>`;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const card = document.createElement("div");
+                card.className = `
+          bg-white border rounded-lg p-2 text-center text-xs shadow hover:shadow-md transition cursor-pointer
+          hover:bg-green-200 active:bg-green-100
+        `;
+                card.innerHTML = `
+          <h3 class="font-medium text-gray-800 break-words">${item.name}</h3>
+          <p class="text-gray-500 mb-1">₹${item.price}</p>
+          <p class="text-green-600 text-xs font-semibold">Click to Add</p>
+        `;
+                card.onclick = () => addToOrder(item.id);
+                grid.appendChild(card);
+            });
+        }
+
+        function addToOrder(id) {
+            const table = tables[currentTable];
+            if (!table.enabled) return alert("⚠️ Table is disabled!");
+            const item = menuItems.find(i => i.id === id);
+            const ex = table.items.find(i => i.id === id);
+            if (ex) ex.quantity++;
+            else table.items.push({ ...item, quantity: 1 });
+            saveTables();
+            renderOrder();
+            renderTables();
+        }
+
+        function renderOrder() {
+            const table = tables[currentTable];
+            const orderHeader = document.getElementById("orderHeader");
+            orderHeader.innerHTML = `🧾 <span class="text-blue-600">Table ${currentTable}</span> Orders`;
+
+            const list = document.getElementById("orderList");
+            list.innerHTML = "";
+            const items = table.items;
+            let total = 0;
+
+            if (items.length === 0) {
+                list.innerHTML = `<tr><td colspan="4" class="text-center text-gray-500 py-2">No items.</td></tr>`;
+                document.getElementById("orderTotal").textContent = "0";
+                return;
+            }
+
+            items.forEach((item, i) => {
+                const subtotal = item.price * item.quantity;
+                total += subtotal;
+                const tr = document.createElement("tr");
+                tr.className = "bg-white border-b";
+                tr.innerHTML = `
+          <td class="px-2 py-1 align-top">
+            <div class="flex flex-col">
+              <span class="text-xs">${item.name}</span>
+              <span class="text-gray-600 text-xs">₹${item.price}</span>
+            </div>
+          </td>
+          <td class="px-1 py-1 text-center">
+            <div class="flex justify-center items-center">
+              <button onclick="changeQty(${i}, -1)"
+                class="px-2 py-1 bg-red-300 hover:bg-red-400 text-red-800 font-bold rounded">-</button>
+              <span class="mx-1 text-sm font-medium">${item.quantity}</span>
+              <button onclick="changeQty(${i}, 1)"
+                class="px-2 py-1 bg-green-300 hover:bg-green-400 text-green-800 font-bold rounded">+</button>
+            </div>
+          </td>
+          <td class="px-2 py-1 text-right text-sm">₹${subtotal}</td>
+          <td class="text-center">
+            <button onclick="removeItem(${i})" class="text-red-500 hover:text-red-700 font-bold">✖</button>
+          </td>
+        `;
+                list.appendChild(tr);
+            });
+            document.getElementById("orderTotal").textContent = total.toFixed(2);
+        }
+
+        function changeQty(i, d) {
+            const items = tables[currentTable].items;
+            items[i].quantity += d;
+            if (items[i].quantity <= 0) items.splice(i, 1);
+            saveTables();
+            renderOrder();
+            renderTables();
+        }
+
+        function removeItem(i) {
+            tables[currentTable].items.splice(i, 1);
+            saveTables();
+            renderOrder();
+            renderTables();
+        }
+
+        function clearOrder() {
+            const table = tables[currentTable];
+            if (!table.items.length) return;
+            Swal.fire({
+                title: `Clear Table ${currentTable}?`,
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Yes, clear it"
+            }).then(r => {
+                if (r.isConfirmed) {
+                    tables[currentTable].items = [];
+                    saveTables();
+                    renderOrder();
+                    renderTables();
+                }
+            });
+        }
+
+        // 🗓️ Date
+        document.getElementById("dateDisplay").textContent =
+            new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+
+        // 🔍 Search
+        const searchInput = document.getElementById("menuFilter");
+        const clearBtn = document.getElementById("clearSearch");
+        searchInput.addEventListener("input", e => {
+            renderMenu(e.target.value);
+            clearBtn.classList.toggle("hidden", e.target.value.trim() === "");
+        });
+        function clearSearch() {
+            searchInput.value = "";
+            clearBtn.classList.add("hidden");
+            renderMenu("");
+        }
+
+        // 🔁 Update menu button
+        document.getElementById("updateMenuBtn").addEventListener("click", () => loadMenuFromGoogleSheet(true));
+
+        // 🚀 Initialize
+        loadTables();
+        loadMenuFromGoogleSheet();
+        renderTables();
+        renderOrder();
+    </script>
+
+</body>
+
+</html>
